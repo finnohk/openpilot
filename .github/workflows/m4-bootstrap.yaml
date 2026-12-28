@@ -49,16 +49,18 @@ jobs:
           git fetch origin "$BASE" || true
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
             git fetch origin "$BRANCH"
-            git checkout -B "$BRANCH" "origin/$BRANCH"
+            START_POINT=FETCH_HEAD
           else
-            git checkout -b "$BRANCH" "$BASE"
+            START_POINT="$BASE"
           fi
+          # Release trees differ in how QR fixtures are stored. Keep the original checkout separate.
+          GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach /tmp/m4-stage/worktree "$START_POINT"
+          cd /tmp/m4-stage/worktree
           if [ ! -f mici-tizi-audio-agnos19.sh ]; then
-            git apply --check /tmp/m4-stage/m4.patch
-            git apply /tmp/m4-stage/m4.patch
+            git apply --index /tmp/m4-stage/m4.patch
           fi
           if ! git apply --reverse --check /tmp/m4-stage/m4-ec20.patch 2>/dev/null; then
-            git apply /tmp/m4-stage/m4-ec20.patch
+            git apply --index /tmp/m4-stage/m4-ec20.patch
           fi
           sed -e "s/__VERSION__/$VERSION/g" -e "s/__AGNOS__/$AGNOS/g" -e "s/__TAG__/$TAG/g" \
             /tmp/m4-stage/README-M4-section.md > /tmp/m4-stage/section.md
@@ -76,10 +78,10 @@ jobs:
           section = section.removeprefix('---').strip()
           Path('README.md').write_text(section + '\n\n---\n\n' + readme)
           PY
-          git add -A
+          git add -- README.md
           if ! git diff --cached --quiet; then
             git commit -m "$VERSION: M4 (mici) hardware adaptation"
           fi
-          git push origin "$BRANCH"
+          git push origin "HEAD:refs/heads/$BRANCH"
           git tag -f "$TAG"
           git push -f origin "$TAG"
