@@ -7,15 +7,18 @@
 | v1.0 | `m4-v1.0` | `v1.0-m4` | [agnos-20.8-m4](https://github.com/finnohk/agnos-builder/releases/tag/agnos-20.8-m4) |
 | v0.11.2 | `m4-v0.11.2` | `v0.11.2-m4` | [agnos-19.9-m4](https://github.com/finnohk/agnos-builder/releases/tag/agnos-19.9-m4) |
 
-适配修改内容（各版本分支的 README 顶部也有同样说明）：
+### 适配内容
 
 - **AGNOS boot 镜像**：`openpilot/common/hardware/comma/agnos.json` 中 boot 分区改为使用 [finnohk/agnos-builder](https://github.com/finnohk/agnos-builder) 对应版本的 M4 boot.img（内核包含触摸坐标反转、面板初始化序列、音频 DTS 修改），system 分区仍为官方原版。
 - **功放启用**：`openpilot/common/hardware/comma/hardware.py` 中 mici 不再跳过 Amplifier，按 tizi 的功放配置初始化。
 - **音量参数**：`openpilot/selfdrive/ui/soundd.py` 中 mici 使用与 tizi 相同的环境噪声/音量基准。
 - **相机内参**：`openpilot/common/transformations/camera.py` 中 os 相机焦距按 M4 镜头调整（主摄 1522 → 2666，鱼眼 567 → 520，均按原缩放系数）。
 - **音频路由脚本**：新增 `mici-tizi-audio-agnos19.sh`，在设备上以 sudo 运行一次，将音频路由改为 TERT_MI2S 并按 tizi 配置功放；脚本同时支持 AGNOS 20.8（改 `/usr/comma/boot.sh`）和旧版 AGNOS（改 `/usr/comma/sound/sound_init.sh` 与 `amplifier.py`），运行后重启生效。
+- **EC20 定位**。M4 在 AGNOS 初始化后、`manager` 启动前检查诊断串口所属 USB 模组。识别到 `EC20-CE-FILG` 时自动创建 `/persist/comma/use-quectel-gps`，恢复 `/persist` 只读，并启用 `qcomgpsd` 的 EC20 定位报文解析。标记已有时直接沿用。EG25 和其他模组继续使用原有流程。
 
-master 分支保存各版本的适配 patch（`patches/m4-hardware-<版本>.patch`）和生成分支/tag 的 workflow（`.github/workflows/m4-bootstrap.yaml`，手动运行）。
+EC20 可以正常上网却收不到定位时，可先确认 `/persist/comma/use-quectel-gps` 存在，再进入 onroad 确认 `qcomgpsd` 在运行。EC20 与 EG25 实测使用相同的 USB VID/PID（`2c7c:0125`）和相同长度的 `0x1476` 报文，适配通过 USB 产品名识别模组。
+
+`master` 保存各版本的硬件补丁 `patches/m4-hardware-<版本>.patch`。手动运行 `M4 bootstrap` workflow 后，公用的 `patches/m4-ec20.patch` 会应用到 `m4-v1.0` 和 `m4-v0.11.2`。
 
 ---
 

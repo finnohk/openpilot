@@ -1,0 +1,95 @@
+diff --git a/launch_chffrplus.sh b/launch_chffrplus.sh
+index feb3b62..6d68742 100755
+--- a/launch_chffrplus.sh
++++ b/launch_chffrplus.sh
+@@ -25,6 +25,29 @@ function agnos_init {
+   fi
+ }
+ 
++function m4_init_ec20_gps {
++  grep -q mici /sys/firmware/devicetree/base/model || return 0
++
++  local attempt modem_usb
++  for attempt in {1..10}; do
++    [ -e /sys/class/tty/ttyUSB0/device ] && break
++    sleep 0.5
++  done
++
++  modem_usb=$(readlink -f /sys/class/tty/ttyUSB0/device)
++  while [[ "$modem_usb" == /sys/devices/* && ! -r "$modem_usb/idVendor" ]]; do
++    modem_usb=${modem_usb%/*}
++  done
++  [[ "$modem_usb" == /sys/devices/* && -r "$modem_usb/product" ]] || return 0
++  [ "$(< "$modem_usb/idVendor")" = "2c7c" ] && [ "$(< "$modem_usb/product")" = "EC20-CE-FILG" ] || return 0
++
++  export M4_EC20_GPS=1
++  if [ ! -e /persist/comma/use-quectel-gps ] && sudo mount -o remount,rw /persist; then
++    sudo mkdir -p /persist/comma && sudo touch /persist/comma/use-quectel-gps
++    sudo mount -o remount,ro /persist
++  fi
++}
++
+ function launch {
+   # Remove orphaned git lock if it exists on boot
+   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
+@@ -80,6 +103,7 @@ function launch {
+   # hardware specific init
+   if [ -f /AGNOS ]; then
+     agnos_init
++    m4_init_ec20_gps
+   fi
+ 
+   # write tmux scrollback to a file
+diff --git a/openpilot/system/qcomgpsd/qcomgpsd.py b/openpilot/system/qcomgpsd/qcomgpsd.py
+index 785ab9b..9e41822 100755
+--- a/openpilot/system/qcomgpsd/qcomgpsd.py
++++ b/openpilot/system/qcomgpsd/qcomgpsd.py
+@@ -19,7 +19,7 @@ from openpilot.common.hardware.comma.pins import GPIO
+ from openpilot.common.serial import Serial
+ from openpilot.common.swaglog import cloudlog
+ from openpilot.system.qcomgpsd.modemdiag import ModemDiag, DIAG_LOG_F, setup_logs, send_recv
+-from openpilot.system.qcomgpsd.structs import (dict_unpacker, position_report, relist,
++from openpilot.system.qcomgpsd.structs import (dict_unpacker, position_report, position_report_ec20, relist,
+                                               gps_measurement_report, gps_measurement_report_sv,
+                                               glonass_measurement_report, glonass_measurement_report_sv,
+                                               oemdre_measurement_report, oemdre_measurement_report_sv, oemdre_svpoly_report,
+@@ -190,9 +190,12 @@ def main() -> NoReturn:
+   unpack_oemdre_meas_sv, size_oemdre_meas_sv = dict_unpacker(oemdre_measurement_report_sv, True)
+ 
+   unpack_svpoly, _ = dict_unpacker(oemdre_svpoly_report, True)
+-  unpack_position, _ = dict_unpacker(position_report)
+-
+-  unpack_position, _ = dict_unpacker(position_report)
++  if os.getenv("M4_EC20_GPS") == "1":
++    unpack_position, _ = dict_unpacker(position_report_ec20)
++    vertical_accuracy_field = "q_FltPdop"
++  else:
++    unpack_position, _ = dict_unpacker(position_report)
++    vertical_accuracy_field = "q_FltVdop"
+ 
+   wait_for_modem()
+ 
+@@ -307,7 +310,7 @@ def main() -> NoReturn:
+       gps.unixTimestampMillis = dt_timestamp.timestamp()*1e3
+       gps.source = log.GpsLocationData.SensorSource.qcomdiag
+       gps.vNED = vNED
+-      gps.verticalAccuracy = report["q_FltVdop"]
++      gps.verticalAccuracy = report[vertical_accuracy_field]
+       gps.bearingAccuracyDeg = report["q_FltHeadingUncRad"] * 180/math.pi if (report["q_FltHeadingUncRad"] != 0) else 180
+       gps.speedAccuracy = math.sqrt(sum([x**2 for x in vNEDsigma]))
+       # quectel gps verticalAccuracy is clipped to 500, set invalid if so
+diff --git a/openpilot/system/qcomgpsd/structs.py b/openpilot/system/qcomgpsd/structs.py
+index 497493a..1df8bc3 100644
+--- a/openpilot/system/qcomgpsd/structs.py
++++ b/openpilot/system/qcomgpsd/structs.py
+@@ -278,6 +278,10 @@ position_report = """
+   uint8       u_TotalBdsSvs;            /* Total number of BeiDou SVs detected by searcher, including ones not used in position calculation */
+ """ # noqa: E501
+ 
++# EC20 has two fewer words before the DOP fields in the position report.
++position_report_ec20 = position_report.replace("align_Flt[14]", "align_Flt[12]")
++
++
+ def name_to_camelcase(nam):
+   ret = []
+   i = 0

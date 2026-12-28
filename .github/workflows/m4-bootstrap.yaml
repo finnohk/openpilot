@@ -44,6 +44,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p /tmp/m4-stage
           cp "$PATCH" /tmp/m4-stage/m4.patch
+          cp patches/m4-ec20.patch /tmp/m4-stage/m4-ec20.patch
           cp patches/README-M4-section.md /tmp/m4-stage/README-M4-section.md
           git fetch origin "$BASE" || true
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
@@ -56,13 +57,20 @@ jobs:
             git apply --check /tmp/m4-stage/m4.patch
             git apply /tmp/m4-stage/m4.patch
           fi
+          if ! git apply --reverse --check /tmp/m4-stage/m4-ec20.patch 2>/dev/null; then
+            git apply /tmp/m4-stage/m4-ec20.patch
+          fi
           sed -e "s/__VERSION__/$VERSION/g" -e "s/__AGNOS__/$AGNOS/g" -e "s/__TAG__/$TAG/g" \
             /tmp/m4-stage/README-M4-section.md > /tmp/m4-stage/section.md
           python3 - <<'PY'
           from pathlib import Path
           readme = Path('README.md').read_text()
+          heading = '## M4 (mici) 适配说明'
           marker = '\n---\n\n## M4 (mici) 适配说明'
-          if marker in readme:
+          first_section, separator, upstream = readme.partition('\n---\n\n')
+          if separator and first_section.startswith(heading + '\n'):
+            readme = upstream
+          elif marker in readme:
             readme = readme.split(marker)[0].rstrip() + '\n'
           section = Path('/tmp/m4-stage/section.md').read_text().strip()
           section = section.removeprefix('---').strip()

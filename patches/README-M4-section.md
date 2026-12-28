@@ -10,3 +10,6 @@
 - **音量参数**：`openpilot/selfdrive/ui/soundd.py` 中 mici 使用与 tizi 相同的环境噪声/音量基准。
 - **相机内参**：`openpilot/common/transformations/camera.py` 中 os 相机焦距按 M4 镜头调整（主摄 1522 → 2666，鱼眼 567 → 520，均按原缩放系数）。
 - **音频路由脚本**：新增 `mici-tizi-audio-agnos19.sh`，在设备上以 sudo 运行一次，将音频路由改为 TERT_MI2S 并按 tizi 配置功放；脚本同时支持 AGNOS 20.8（改 `/usr/comma/boot.sh`）和旧版 AGNOS（改 `/usr/comma/sound/sound_init.sh` 与 `amplifier.py`），运行后重启生效。
+- **EC20 定位**。M4 在 AGNOS 初始化后、`manager` 启动前识别 USB 产品名 `EC20-CE-FILG`，自动创建 `/persist/comma/use-quectel-gps` 并恢复 `/persist` 只读，同时启用 `qcomgpsd` 的 EC20 报文解析。标记已有时直接沿用。EG25 和其他模组继续使用原有流程。
+
+EC20 定位故障时，可先确认 `/persist/comma/use-quectel-gps` 存在，再进入 onroad 确认 `qcomgpsd` 在运行。EC20 与 EG25 的 USB VID/PID 和实测 `0x1476` 报文长度相同，适配通过 USB 产品名识别模组。
