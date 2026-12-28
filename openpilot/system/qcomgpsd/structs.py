@@ -278,6 +278,10 @@ position_report = """
   uint8       u_TotalBdsSvs;            /* Total number of BeiDou SVs detected by searcher, including ones not used in position calculation */
 """ # noqa: E501
 
+# EC20 has two fewer words before the DOP fields in the position report.
+position_report_ec20 = position_report.replace("align_Flt[14]", "align_Flt[12]")
+
+
 def name_to_camelcase(nam):
   ret = []
   i = 0

@@ -25,6 +25,29 @@ function agnos_init {
   fi
 }
 
+function m4_init_ec20_gps {
+  grep -q mici /sys/firmware/devicetree/base/model || return 0
+
+  local attempt modem_usb
+  for attempt in {1..10}; do
+    [ -e /sys/class/tty/ttyUSB0/device ] && break
+    sleep 0.5
+  done
+
+  modem_usb=$(readlink -f /sys/class/tty/ttyUSB0/device)
+  while [[ "$modem_usb" == /sys/devices/* && ! -r "$modem_usb/idVendor" ]]; do
+    modem_usb=${modem_usb%/*}
+  done
+  [[ "$modem_usb" == /sys/devices/* && -r "$modem_usb/product" ]] || return 0
+  [ "$(< "$modem_usb/idVendor")" = "2c7c" ] && [ "$(< "$modem_usb/product")" = "EC20-CE-FILG" ] || return 0
+
+  export M4_EC20_GPS=1
+  if [ ! -e /persist/comma/use-quectel-gps ] && sudo mount -o remount,rw /persist; then
+    sudo mkdir -p /persist/comma && sudo touch /persist/comma/use-quectel-gps
+    sudo mount -o remount,ro /persist
+  fi
+}
+
 function launch {
   # Remove orphaned git lock if it exists on boot
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
@@ -80,6 +103,7 @@ function launch {
   # hardware specific init
   if [ -f /AGNOS ]; then
     agnos_init
+    m4_init_ec20_gps
   fi
 
   # write tmux scrollback to a file

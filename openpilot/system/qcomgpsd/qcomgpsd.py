@@ -19,7 +19,7 @@ from openpilot.common.hardware.comma.pins import GPIO
 from openpilot.common.serial import Serial
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.qcomgpsd.modemdiag import ModemDiag, DIAG_LOG_F, setup_logs, send_recv
-from openpilot.system.qcomgpsd.structs import (dict_unpacker, position_report, relist,
+from openpilot.system.qcomgpsd.structs import (dict_unpacker, position_report, position_report_ec20, relist,
                                               gps_measurement_report, gps_measurement_report_sv,
                                               glonass_measurement_report, glonass_measurement_report_sv,
                                               oemdre_measurement_report, oemdre_measurement_report_sv, oemdre_svpoly_report,
@@ -190,9 +190,12 @@ def main() -> NoReturn:
   unpack_oemdre_meas_sv, size_oemdre_meas_sv = dict_unpacker(oemdre_measurement_report_sv, True)
 
   unpack_svpoly, _ = dict_unpacker(oemdre_svpoly_report, True)
-  unpack_position, _ = dict_unpacker(position_report)
-
-  unpack_position, _ = dict_unpacker(position_report)
+  if os.getenv("M4_EC20_GPS") == "1":
+    unpack_position, _ = dict_unpacker(position_report_ec20)
+    vertical_accuracy_field = "q_FltPdop"
+  else:
+    unpack_position, _ = dict_unpacker(position_report)
+    vertical_accuracy_field = "q_FltVdop"
 
   wait_for_modem()
 
@@ -307,7 +310,7 @@ def main() -> NoReturn:
       gps.unixTimestampMillis = dt_timestamp.timestamp()*1e3
       gps.source = log.GpsLocationData.SensorSource.qcomdiag
       gps.vNED = vNED
-      gps.verticalAccuracy = report["q_FltVdop"]
+      gps.verticalAccuracy = report[vertical_accuracy_field]
       gps.bearingAccuracyDeg = report["q_FltHeadingUncRad"] * 180/math.pi if (report["q_FltHeadingUncRad"] != 0) else 180
       gps.speedAccuracy = math.sqrt(sum([x**2 for x in vNEDsigma]))
       # quectel gps verticalAccuracy is clipped to 500, set invalid if so
