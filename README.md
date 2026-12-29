@@ -11,6 +11,83 @@
 
 EC20 定位故障时，可先确认 `/persist/comma/use-quectel-gps` 存在，再进入 onroad 确认 `qcomgpsd` 在运行。EC20 与 EG25 的 USB VID/PID 和实测 `0x1476` 报文长度相同，适配通过 USB 产品名识别模组。
 
+
+### 安装步骤（M4 设备）
+
+以下命令在 M4 设备上通过 SSH 执行。安装或更新期间保持车辆静止、设备接通电源并连接网络，不要在行驶中操作。
+
+先确认要安装的版本：本分支/tag 对应官方 openpilot `v0.11.2`，目标 AGNOS 为 `19.9`。
+
+1. SSH 登录设备，并确认当前 AGNOS 版本：
+
+   ```bash
+   ssh comma@<设备IP>
+   cat /VERSION
+   ```
+
+2. 以 `depth=1` 浅克隆 M4 分支到临时目录。主仓库和所有 submodule 都只克隆所需的一层：
+
+   ```bash
+   BRANCH=m4-v0.11.2
+   rm -rf /data/openpilot.new
+   GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 --branch "$BRANCH" --single-branch https://github.com/finnohk/openpilot.git /data/openpilot.new
+   cd /data/openpilot.new
+   git submodule update --init --recursive --depth=1 --jobs 4
+   if [ -x tools/lfs.sh ]; then
+     ./tools/lfs.sh pull
+   else
+     git lfs pull
+   fi
+   git branch --show-current
+   git submodule status --recursive
+   ```
+
+   确认当前分支与所选版本一致，且 `git submodule status --recursive` 输出的每一行开头都不是 `-`。如果 clone、submodule 或 LFS 拉取失败，先解决网络或存储空间问题并重新执行本步，不要继续替换现有安装。
+
+3. 备份现有 `/data/openpilot`，再把新克隆切换为正式安装目录，并确认开机启动脚本指向它：
+
+   ```bash
+   cd /data
+   if [ -e openpilot ]; then
+     mv openpilot "openpilot.bak-$(date +%Y%m%d-%H%M%S)"
+   fi
+   mv openpilot.new openpilot
+   cat > /data/continue.sh <<'EOF'
+   #!/usr/bin/env bash
+
+   cd /data/openpilot
+   exec ./launch_openpilot.sh
+   EOF
+   chmod +x /data/continue.sh
+   cd /data/openpilot
+   ```
+
+4. 确认 AGNOS 已更新到目标版本，再执行音频路由脚本：
+
+   ```bash
+   cat /VERSION
+   ```
+
+   - 如果输出已经是目标 AGNOS `19.9`，直接执行：
+
+     ```bash
+     sudo ./mici-tizi-audio-agnos19.sh
+     sudo reboot
+     ```
+
+   - 如果输出还不是目标 AGNOS `19.9`，先重启，让新安装的 openpilot 按 `agnos.json` 完成 AGNOS 更新。更新期间设备可能自动重启多次，不要断电；待设备重新启动并能 SSH 登录后，再执行：
+
+     ```bash
+     sudo reboot
+     # 设备更新完成并重新上线后，重新 SSH 登录
+     cd /data/openpilot
+     cat /VERSION
+     sudo ./mici-tizi-audio-agnos19.sh
+     sudo reboot
+     ```
+
+   音频脚本成功时会输出 `Audio configuration installed. Reboot the device to apply it.`；如果输出 `Already configured`，说明对应配置已经存在。最后一次重启后，确认 openpilot 能正常启动、触摸和声音正常，再按需删除第 3 步生成的 `openpilot.bak-*` 备份。
+
 ---
 
 <div align="center" style="text-align: center;">
