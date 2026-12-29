@@ -11,7 +11,6 @@
 
 EC20 定位故障时，可先确认 `/persist/comma/use-quectel-gps` 存在，再进入 onroad 确认 `qcomgpsd` 在运行。EC20 与 EG25 的 USB VID/PID 和实测 `0x1476` 报文长度相同，适配通过 USB 产品名识别模组。
 
-
 ### 安装步骤（M4 设备）
 
 以下命令在 M4 设备上通过 SSH 执行。安装或更新期间保持车辆静止、设备接通电源并连接网络，不要在行驶中操作。
