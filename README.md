@@ -43,7 +43,7 @@ EC20 定位故障时，可先确认 `/persist/comma/use-quectel-gps` 存在，�
 
    确认当前分支与所选版本一致，且 `git submodule status --recursive` 输出的每一行开头都不是 `-`。如果 clone、submodule 或 LFS 拉取失败，先解决网络或存储空间问题并重新执行本步，不要继续替换现有安装。
 
-3. 备份现有 `/data/openpilot`，再把新克隆切换为正式安装目录，并确认开机启动脚本指向它：
+3. 备份现有 `/data/openpilot`，再把新克隆切换为正式安装目录：
 
    ```bash
    cd /data
@@ -51,13 +51,6 @@ EC20 定位故障时，可先确认 `/persist/comma/use-quectel-gps` 存在，�
      mv openpilot "openpilot.bak-$(date +%Y%m%d-%H%M%S)"
    fi
    mv openpilot.new openpilot
-   cat > /data/continue.sh <<'EOF'
-   #!/usr/bin/env bash
-
-   cd /data/openpilot
-   exec ./launch_openpilot.sh
-   EOF
-   chmod +x /data/continue.sh
    cd /data/openpilot
    ```
 
